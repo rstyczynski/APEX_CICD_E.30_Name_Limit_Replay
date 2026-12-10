@@ -40,17 +40,20 @@ jobs:
           BASE_SHA="$PR_BASE_SHA"
           HEAD_SHA="$PR_HEAD_SHA"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            # A trainer can requeue a check from the PR head when GitHub
-            # has not delivered the pull_request event.
-            pr=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
-              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" \
-              --jq 'if length == 1 then .[0] else error("Expected one open PR from this branch") end')
-            number=$(jq -er .number <<< "$pr")
+            # Dispatch from a trainer branch pointing at the exact
+            # GitHub merge candidate so the check attaches to that SHA.
+            if [[ ! "$GITHUB_REF_NAME" =~ ^verify-pr/([0-9]+)/[0-9a-f]{12}$ ]]; then
+              echo 'Dispatch from verify-pr/<number>/<candidate-prefix>.'
+              exit 1
+            fi
+            number="${BASH_REMATCH[1]}"
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
+            test "$(jq -er .state <<< "$pr")" = open
             BASE_SHA=$(jq -er .base.sha <<< "$pr")
             HEAD_SHA=$(jq -er .head.sha <<< "$pr")
-            test "$HEAD_SHA" = "$GITHUB_SHA"
-            git fetch --no-tags origin "refs/pull/$number/merge"
-            git switch --detach FETCH_HEAD
+            test "$(jq -er .merge_commit_sha <<< "$pr")" = "$GITHUB_SHA"
+            merge_ref=$(git ls-remote origin "refs/pull/$number/merge" | cut -f1)
+            test "$merge_ref" = "$GITHUB_SHA"
           fi
           test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
           test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"
