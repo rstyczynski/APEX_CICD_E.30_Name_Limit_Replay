@@ -53,13 +53,14 @@ create or replace package body lab_runtime as
         p_world_id    number default null
     ) is
 
-        h_id     number;
-        w_id     number;
-        h_text   varchar2(100 char);
-        w_text   varchar2(100 char);
-        h_prefix varchar2(30 char);
-        w_prefix varchar2(30 char);
-        who      varchar2(255 char) := coalesce(apex_application.g_user,
+        h_id         number;
+        w_id         number;
+        h_text       varchar2(100 char);
+        w_text       varchar2(100 char);
+        h_prefix     varchar2(30 char);
+        w_prefix     varchar2(30 char);
+        w_name_limit number;
+        who          varchar2(255 char) := coalesce(apex_application.g_user,
                                            sys_context('USERENV', 'SESSION_USER'));
     begin
         assert_ready;
@@ -80,6 +81,21 @@ create or replace package body lab_runtime as
             w_text,
             w_prefix
             using p_world_id;
+        select
+            coalesce(
+                max(name_limit),
+                80
+            )
+        into w_name_limit
+        from
+            world_name_policy
+        where
+            policy_id = 1;
+
+        if length(trim(w_text)) > w_name_limit then
+            raise_application_error(-20305, 'World name exceeds the configured character limit');
+        end if;
+
         p_greeting := h_prefix
                       || trim(h_text)
                       || ' '
@@ -124,4 +140,4 @@ end;
 /
 
 
--- sqlcl_snapshot {"hash":"87e4bd0aa48f2c717ca41d7f85529cccb6ad7470","type":"PACKAGE_BODY","name":"LAB_RUNTIME","schemaName":"E29_AUTHOR","sxml":""}
+-- sqlcl_snapshot {"hash":"1b929bb05a10f76ec943f081a7741e36fd0b0104","type":"PACKAGE_BODY","name":"LAB_RUNTIME","schemaName":"E29_AUTHOR","sxml":""}
