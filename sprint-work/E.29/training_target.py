@@ -85,7 +85,7 @@ end;
     check_apex(toolchain, target, admin)
 
 
-def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator, before_prepare=None):
+def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator, on_occupied=None):
     private = work / 'private'
     marker = private / f'{schema}.owned'
     sqlcl_home = private / 'sqlcl'
@@ -97,9 +97,13 @@ def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator,
     toolchain = qualified_sqlcl(from_path=True)
     admin = get_admin()
     target = identify_pdb(toolchain, endpoints, admin)
-    if before_prepare is not None:
-        before_prepare(toolchain, target, admin)
-    prepare_workspace(toolchain, target, admin, schema, app)
+    try:
+        prepare_workspace(toolchain, target, admin, schema, app)
+    except SystemExit as error:
+        if on_occupied is None or not re.search(r'ORA-2040[12]:', str(error)):
+            raise
+        on_occupied(toolchain, target, admin)
+        prepare_workspace(toolchain, target, admin, schema, app)
     print('APEX_TRAINING_LAB_READY')
     account = {'user': schema, 'password': 'Aa1_' + secrets.token_hex(18)}
     sqlcl_home.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -163,21 +167,17 @@ def remove_target(toolchain, target, admin, schema, app, guard):
     print(removed)
 
 
-def main(schema=SCHEMA, app=APP, *, get_admin=administrator, restart_local=None):
+def main(schema=SCHEMA, app=APP, *, get_admin=administrator, on_occupied=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    actions = ('prepare', 'remove')
-    if restart_local is not None:
-        actions += ('restart-local',)
-    parser.add_argument('action', choices=actions)
+    parser.add_argument('action', choices=('prepare', 'remove'))
     parser.add_argument('work', type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     endpoints = selected_endpoints()
-    if args.action != 'remove':
+    if args.action == 'prepare':
         print(f'Oracle service: {endpoints["service"]}')
-        before_prepare = restart_local if args.action == 'restart-local' else None
         prepare(args.work, endpoints, schema, app, get_admin=get_admin,
-                before_prepare=before_prepare)
+                on_occupied=on_occupied)
         print(f'APEX app after deployment: {endpoints["ords"]}f?p={app}:1')
     else:
         remove(args.work, endpoints, schema, app, get_admin=get_admin)

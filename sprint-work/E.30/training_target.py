@@ -49,11 +49,11 @@ def lab_administrator():
     return {'user': 'SYS', 'password': password}
 
 
-def restart_local_target(toolchain, target, admin):
+def replace_local_target(toolchain, target, admin):
     endpoints = {key: target[key] for key in LOCAL_ENDPOINTS}
     if (not local_route()
             or endpoints != LOCAL_ENDPOINTS or target['pdb'] != 'FREEPDB1'):
-        raise SystemExit('restart-local requires the local Podman training database.')
+        raise SystemExit('Automatic target replacement requires the local Podman training database.')
 
     check_ords(target)
     guard = Path(__file__).with_name('check-local-restart.sql').read_text()
@@ -61,14 +61,5 @@ def restart_local_target(toolchain, target, admin):
 
 
 if __name__ == '__main__':
-    try:
-        main(schema=SCHEMA, app=APP, get_admin=lab_administrator,
-             restart_local=restart_local_target if local_route() else None)
-    except SystemExit as error:
-        if local_route() and re.search(r'ORA-2040[12]:', str(error)):
-            raise SystemExit(
-                'The local E.30 target already exists. To start over, use restart-local '
-                'in the setup command from a fresh receiver. It deletes the previous '
-                'E.30 app and data. To resume, use the saved connection in the original receiver.'
-            ) from None
-        raise
+    main(schema=SCHEMA, app=APP, get_admin=lab_administrator,
+         on_occupied=replace_local_target if local_route() else None)
