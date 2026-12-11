@@ -85,7 +85,7 @@ end;
     check_apex(toolchain, target, admin)
 
 
-def prepare(work, endpoints, schema=SCHEMA, app=APP):
+def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator):
     private = work / 'private'
     marker = private / f'{schema}.owned'
     sqlcl_home = private / 'sqlcl'
@@ -95,7 +95,7 @@ def prepare(work, endpoints, schema=SCHEMA, app=APP):
         raise SystemExit('This exercise already has a target. Use its saved connection or run Cleanup before retrying.')
 
     toolchain = qualified_sqlcl(from_path=True)
-    admin = administrator()
+    admin = get_admin()
     target = identify_pdb(toolchain, endpoints, admin)
     prepare_workspace(toolchain, target, admin, schema, app)
     print('APEX_TRAINING_LAB_READY')
@@ -123,7 +123,7 @@ def prepare(work, endpoints, schema=SCHEMA, app=APP):
     print(f'Saved SQLcl connection e29_target for {schema}.')
 
 
-def remove(work, endpoints, schema=SCHEMA, app=APP):
+def remove(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator):
     marker = work / 'private' / f'{schema}.owned'
     try:
         binding = json.loads(marker.read_text())
@@ -149,7 +149,7 @@ begin
 end;
 /
 """
-    output = run_sql(qualified_sqlcl(from_path=True), target, administrator(), guard + sql,
+    output = run_sql(qualified_sqlcl(from_path=True), target, get_admin(), guard + sql,
                      'E29_CLEANUP_COMPLETE', sysdba=True)
     removed = f'TUTORIAL_TARGET_REMOVED {schema} {app}'
     if removed not in output.splitlines():
@@ -157,7 +157,7 @@ end;
     print(removed)
 
 
-def main(schema=SCHEMA, app=APP):
+def main(schema=SCHEMA, app=APP, *, get_admin=administrator):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('prepare', 'remove'))
     parser.add_argument('work', type=Path)
@@ -166,10 +166,10 @@ def main(schema=SCHEMA, app=APP):
     endpoints = selected_endpoints()
     if args.action == 'prepare':
         print(f'Oracle service: {endpoints["service"]}')
-        prepare(args.work, endpoints, schema, app)
+        prepare(args.work, endpoints, schema, app, get_admin=get_admin)
         print(f'APEX app after deployment: {endpoints["ords"]}f?p={app}:1')
     else:
-        remove(args.work, endpoints, schema, app)
+        remove(args.work, endpoints, schema, app, get_admin=get_admin)
 
 
 if __name__ == '__main__':

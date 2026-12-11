@@ -1,11 +1,44 @@
-"""Use the Foundation provisioning procedure with the E.30 learner app identity."""
+"""Provision the E.30 learner app with the selected lab administrator."""
 
-import sys
+import os
 from pathlib import Path
+import re
+import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'E.29'))
-from training_target import main
+from training_target import administrator, main, selected_endpoints
+
+LOCAL_ENDPOINTS = {
+    'service': '//127.0.0.1:1521/FREEPDB1',
+    'ords': 'http://127.0.0.1:8080/ords/',
+}
+
+
+def platform_password(config_dir):
+    dated_files = [
+        path for path in config_dir.glob('apex-cicd-training-*-*/platform.env')
+        if re.fullmatch(r'apex-cicd-training-\d{8}-\d{6}', path.parent.name) and path.is_file()
+    ]
+    state_file = max(dated_files, default=config_dir / 'apex-cicd-training/platform.env')
+    try:
+        lines = state_file.read_text().splitlines()
+    except (OSError, UnicodeError):
+        raise SystemExit(f'Cannot read the Foundation lab state file at {state_file}.') from None
+    passwords = [line.partition('=')[2] for line in lines if line.startswith('ORACLE_PASSWORD=')]
+    if len(passwords) != 1 or not passwords[0]:
+        raise SystemExit(f'Expected one ORACLE_PASSWORD in {state_file}.')
+    return passwords[0]
+
+
+def lab_administrator():
+    route = os.environ.get('E30_DB_ROUTE', 'local-podman')
+    if route == 'operator':
+        return administrator()
+    if route != 'local-podman' or selected_endpoints() != LOCAL_ENDPOINTS:
+        raise SystemExit('Select E30_DB_ROUTE=operator for a separate training PDB.')
+    password = platform_password(Path.home() / '.config')
+    return {'user': 'SYS', 'password': password}
 
 
 if __name__ == '__main__':
-    main(schema='E30_LEARNER', app=830016)
+    main(schema='E30_LEARNER', app=830016, get_admin=lab_administrator)
