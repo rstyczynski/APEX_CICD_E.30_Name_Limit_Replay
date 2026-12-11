@@ -8,13 +8,13 @@ from pathlib import Path
 
 metadata = json.loads(Path(".dbtools/project.config.json").read_text())
 version = metadata["sqlcl"]["version"]
-if version != "25.4.1.0":
-    raise SystemExit(f"Expected SQLcl 25.4.1.0 in project metadata, got {version}")
+if version != "25.4.2.0":
+    raise SystemExit(f"Expected SQLcl 25.4.2.0 in project metadata, got {version}")
 PYTHON
   version=$(sql -noupdates -version) || return 1
   printf '%s\n' "$version"
-  if [[ $version != *'Release 25.4.1.0 '* || $version != *'Build: 25.4.1.022.0618' ]]; then
-    printf '%s\n' 'Expected SQLcl 25.4.1.0 build 25.4.1.022.0618.' >&2
+  if [[ $version != *'Release 25.4.2.0 '* || $version != *'Build: 25.4.2.37.1654' ]]; then
+    printf '%s\n' 'Expected SQLcl 25.4.2.0 build 25.4.2.37.1654.' >&2
     return 1
   fi
 }

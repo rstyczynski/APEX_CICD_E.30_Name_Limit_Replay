@@ -3,7 +3,7 @@
   "sqlcl" : {
     "connectionName" : "",
     "autoConnect" : false,
-    "version" : "25.4.1.0"
+    "version" : "25.4.2.0"
   },
   "schemas" : [ "E29_AUTHOR" ],
   "lastReleaseVersion" : "1.1.4",

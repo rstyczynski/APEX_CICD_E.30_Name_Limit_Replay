@@ -13,8 +13,8 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[3]
 TARGET_ENV = 'APEX_TRAINING_TARGET'
-SQLCL_BUILD = '25.4.1.022.0618'
-SQLCL_RELEASE = '25.4.1.0'
+SQLCL_BUILD = '25.4.2.37.1654'
+SQLCL_RELEASE = '25.4.2.0'
 IDENTIFIER = r'[A-Z][A-Z0-9_]{0,29}'
 DB_ERRORS = r'(?im)^\s*(?:ORA-|PLS-|SP2-|Error(?:\s|:)|Not connected|Warning:.*compilation)'
 ENDPOINTS = {

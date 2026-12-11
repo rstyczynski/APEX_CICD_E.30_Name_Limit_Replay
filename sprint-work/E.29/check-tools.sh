@@ -30,7 +30,7 @@ java_build() {
 sqlcl_build() {
   local version
   version=$(sql -noupdates -version) &&
-    [[ $version == *'Release 25.4.1.0 '* && $version == *'Build: 25.4.1.022.0618' ]]
+    [[ $version == *'Release 25.4.2.0 '* && $version == *'Build: 25.4.2.37.1654' ]]
 }
 
 if command -v java >/dev/null; then
@@ -39,7 +39,7 @@ else
   report 'Java (java)' 'MISSING FROM PATH'
 fi
 if command -v sql >/dev/null; then
-  check 'SQLcl 25.4.1.022.0618' 'WRONG BUILD OR CANNOT RUN' sqlcl_build
+  check 'SQLcl 25.4.2.37.1654' 'WRONG BUILD OR CANNOT RUN' sqlcl_build
 else
   report 'SQLcl (sql)' 'MISSING FROM PATH'
 fi

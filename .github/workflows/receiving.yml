@@ -44,22 +44,16 @@ jobs:
           git log --reverse --format='%H %s%n%b' "$BASE_SHA..$HEAD_SHA"
           git branch -f receiving-base "$BASE_SHA"
           git switch -c native-review-candidate
-      - name: Install qualified SQLcl
-        env:
-          SQLCL_URL: https://download.oracle.com/otn_software/java/sqldeveloper/sqlcl-25.4.1.022.0618.zip
-          SQLCL_SHA256: b717d83aa1a7ada2ca38e7c8be5b369ea6a2f9f50c5fdb55e18d263b471ecab9
+      - name: Install qualified SQLcl from Oracle SQL Developer for VS Code
         run: |
-          curl --fail --location --retry 3 "$SQLCL_URL" -o "$RUNNER_TEMP/sqlcl.zip"
-          echo "$SQLCL_SHA256  $RUNNER_TEMP/sqlcl.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/sqlcl.zip" -d "$RUNNER_TEMP/native-tools"
-          chmod +x "$RUNNER_TEMP/native-tools/sqlcl/bin/sql"
-          echo "$RUNNER_TEMP/native-tools/sqlcl/bin" >> "$GITHUB_PATH"
+          sqlcl=$(bash sprint-work/E.30/install-sqlcl.sh "$RUNNER_TEMP/native-tools")
+          dirname "$sqlcl" >> "$GITHUB_PATH"
       - name: Refuse incompatible metadata and client build
         run: |
-          test "$(jq -r '.sqlcl.version' .dbtools/project.config.json)" = '25.4.1.0'
+          test "$(jq -r '.sqlcl.version' .dbtools/project.config.json)" = '25.4.2.0'
           sql -version | tee "$RUNNER_TEMP/version.log"
-          grep -F '25.4.1.0' "$RUNNER_TEMP/version.log"
-          grep -F '25.4.1.022.0618' "$RUNNER_TEMP/version.log"
+          grep -F '25.4.2.0' "$RUNNER_TEMP/version.log"
+          grep -F 'Build: 25.4.2.37.1654' "$RUNNER_TEMP/version.log"
       - name: Native PROJECT source and distribution verification
         env:
           E29_PASSWORD: ${{ secrets.E30_ORACLE_PASSWORD }}
@@ -82,4 +76,4 @@ jobs:
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/native-tools" "$RUNNER_TEMP/native-home"
-          rm -f "$RUNNER_TEMP/sqlcl.zip" "$RUNNER_TEMP/verify.sql" "$RUNNER_TEMP/version.log"
+          rm -f "$RUNNER_TEMP/verify.sql" "$RUNNER_TEMP/version.log"
