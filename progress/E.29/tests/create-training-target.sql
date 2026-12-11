@@ -8,7 +8,8 @@ declare
 begin
   if not (('&e29_schema' = 'E29_QUALIFIED' and &e29_app = 829003)
        or ('&e29_schema' = 'E29_VISUAL' and &e29_app = 829004)
-       or ('&e29_schema' = 'E30_LEARNER' and &e29_app = 830016)) then
+       or ('&e29_schema' = 'E30_LEARNER' and &e29_app = 830016)
+       or ('&e29_schema' = 'E30_RUN_' || to_char(&e29_app) and &e29_app between 830100 and 830199)) then
     raise_application_error(-20404, 'Select a supported training schema and app ID pair');
   end if;
   select count(*) into matches from dba_users where username = '&e29_schema';

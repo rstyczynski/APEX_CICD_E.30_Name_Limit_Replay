@@ -14,7 +14,8 @@ begin
        or (target_schema='E30_AUTHOR_REPLAY' and target_app=830003)
        or (target_schema='E30_PATCH' and target_app=830001)
        or (target_schema='E30_MIGRATION' and target_app=830002)
-       or (target_schema='E30_LEARNER' and target_app=830016)) then
+       or (target_schema='E30_LEARNER' and target_app=830016)
+       or (target_schema='E30_RUN_' || to_char(target_app) and target_app between 830100 and 830199)) then
     raise_application_error(-20420,'Target is not an allowed tutorial app/schema pair');
   end if;
   select count(*) into n from apex_applications
