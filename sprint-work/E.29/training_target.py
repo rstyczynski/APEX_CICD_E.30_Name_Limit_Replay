@@ -85,7 +85,7 @@ end;
     check_apex(toolchain, target, admin)
 
 
-def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator):
+def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator, before_prepare=None):
     private = work / 'private'
     marker = private / f'{schema}.owned'
     sqlcl_home = private / 'sqlcl'
@@ -97,6 +97,8 @@ def prepare(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator)
     toolchain = qualified_sqlcl(from_path=True)
     admin = get_admin()
     target = identify_pdb(toolchain, endpoints, admin)
+    if before_prepare is not None:
+        before_prepare(toolchain, target, admin)
     prepare_workspace(toolchain, target, admin, schema, app)
     print('APEX_TRAINING_LAB_READY')
     account = {'user': schema, 'password': 'Aa1_' + secrets.token_hex(18)}
@@ -138,8 +140,6 @@ def remove(work, endpoints, schema=SCHEMA, app=APP, *, get_admin=administrator):
         raise SystemExit('Cannot read the exercise database binding. Keep the exercise folder and inspect its marker.') from None
     if endpoints != prepared_endpoints:
         raise SystemExit('Select the same training database used to create this exercise before running cleanup.')
-    sql = pdb_script(ROOT / 'docs/training/scripts/cleanup_target.sql')
-    sql = sql.replace("'&1'", f"'{schema}'").replace('&2', str(app))
     guard = f"""declare
   matches number;
 begin
@@ -149,7 +149,13 @@ begin
 end;
 /
 """
-    output = run_sql(qualified_sqlcl(from_path=True), target, get_admin(), guard + sql,
+    remove_target(qualified_sqlcl(from_path=True), target, get_admin(), schema, app, guard)
+
+
+def remove_target(toolchain, target, admin, schema, app, guard):
+    sql = pdb_script(ROOT / 'docs/training/scripts/cleanup_target.sql')
+    sql = sql.replace("'&1'", f"'{schema}'").replace('&2', str(app))
+    output = run_sql(toolchain, target, admin, guard + sql,
                      'E29_CLEANUP_COMPLETE', sysdba=True)
     removed = f'TUTORIAL_TARGET_REMOVED {schema} {app}'
     if removed not in output.splitlines():
@@ -157,16 +163,21 @@ end;
     print(removed)
 
 
-def main(schema=SCHEMA, app=APP, *, get_admin=administrator):
+def main(schema=SCHEMA, app=APP, *, get_admin=administrator, restart_local=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('prepare', 'remove'))
+    actions = ('prepare', 'remove')
+    if restart_local is not None:
+        actions += ('restart-local',)
+    parser.add_argument('action', choices=actions)
     parser.add_argument('work', type=Path)
     args = parser.parse_args()
     os.umask(0o077)
     endpoints = selected_endpoints()
-    if args.action == 'prepare':
+    if args.action != 'remove':
         print(f'Oracle service: {endpoints["service"]}')
-        prepare(args.work, endpoints, schema, app, get_admin=get_admin)
+        before_prepare = restart_local if args.action == 'restart-local' else None
+        prepare(args.work, endpoints, schema, app, get_admin=get_admin,
+                before_prepare=before_prepare)
         print(f'APEX app after deployment: {endpoints["ords"]}f?p={app}:1')
     else:
         remove(args.work, endpoints, schema, app, get_admin=get_admin)
